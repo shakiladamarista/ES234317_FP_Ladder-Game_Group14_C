@@ -19,6 +19,7 @@ public class GameFrame extends JFrame {
         cardLayout = new CardLayout();
         mainPanel = new JPanel(cardLayout);
 
+        // Initialize panels
         welcomePanel = new WelcomePanel(this);
         playerSetupPanel = new PlayerSetupPanel(this);
 
@@ -27,13 +28,15 @@ public class GameFrame extends JFrame {
 
         add(mainPanel);
 
+        // Load sounds when game starts
         SoundManager.loadSounds();
-        // SoundManager.playBackgroundMusic();
+        SoundManager.playBackgroundMusic();
 
+        // Cleanup sounds when closing
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                // SoundManager.cleanup();
+                SoundManager.cleanup();
                 System.exit(0);
             }
         });
