@@ -22,12 +22,16 @@ public class GamePanel extends JPanel {
     private JButton pauseButton;
     private JButton quitButton;
     private JButton replayButton;
+    private JButton settingsButton;
 
     private boolean isPaused;
     private boolean isGameOver;
     private javax.swing.Timer moveAnimationTimer;
     private int animationStep;
     private List<Integer> currentPath;
+
+    // FIX: Track finished players for proper win condition
+    private Set<Integer> finishedPlayers;
 
     public GamePanel(GameFrame gameFrame, List<Player> players) {
         this.gameFrame = gameFrame;
@@ -40,6 +44,7 @@ public class GamePanel extends JPanel {
         this.isPaused = false;
         this.isGameOver = false;
         this.currentPath = new ArrayList<>();
+        this.finishedPlayers = new HashSet<>();
 
         setLayout(new BorderLayout());
         setBackground(new Color(245, 240, 255));
@@ -49,6 +54,7 @@ public class GamePanel extends JPanel {
     }
 
     private void setupUI() {
+        // Board panel
         boardPanel = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -78,6 +84,7 @@ public class GamePanel extends JPanel {
         boardScrollPane.getViewport().setBackground(new Color(245, 240, 255));
         add(boardScrollPane, BorderLayout.CENTER);
 
+        // Right panel
         JPanel rightPanel = new JPanel(new BorderLayout(0, 10));
         rightPanel.setPreferredSize(new Dimension(380, 750));
         rightPanel.setBackground(new Color(245, 240, 255));
@@ -110,7 +117,7 @@ public class GamePanel extends JPanel {
                 g2d.draw(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 20, 20));
 
                 Player currentPlayer = gameQueue.getCurrentPlayer();
-                if (currentPlayer != null) {
+                if (currentPlayer != null && !finishedPlayers.contains(currentPlayer.hashCode())) {
                     int y = 35;
 
                     g2d.setColor(new Color(120, 100, 160));
@@ -155,6 +162,7 @@ public class GamePanel extends JPanel {
                     g2d.drawString("Leaderboard:", 20, y);
                     y += 30;
 
+                    // FIX: Sort by points HIGHEST first
                     List<Player> sortedPlayers = new ArrayList<>(players);
                     sortedPlayers.sort((p1, p2) -> Integer.compare(p2.getPoints(), p1.getPoints()));
 
@@ -175,6 +183,9 @@ public class GamePanel extends JPanel {
 
                         g2d.setColor(new Color(50, 50, 50));
                         String playerInfo = p.getName() + ": " + p.getPoints() + " pts";
+                        if (finishedPlayers.contains(p.hashCode())) {
+                            playerInfo += " ✓";
+                        }
                         if (playerInfo.length() > 25) {
                             playerInfo = playerInfo.substring(0, 25) + "...";
                         }
@@ -197,7 +208,7 @@ public class GamePanel extends JPanel {
     private JPanel createControlPanel() {
         JPanel panel = new JPanel();
         panel.setLayout(new BorderLayout(0, 10));
-        panel.setPreferredSize(new Dimension(360, 250));
+        panel.setPreferredSize(new Dimension(360, 320));
         panel.setOpaque(false);
 
         JPanel diceContainer = new JPanel(new BorderLayout()) {
@@ -223,7 +234,7 @@ public class GamePanel extends JPanel {
         diceContainer.add(dice, BorderLayout.CENTER);
         panel.add(diceContainer, BorderLayout.NORTH);
 
-        JPanel buttonsPanel = new JPanel(new GridLayout(4, 1, 0, 8));
+        JPanel buttonsPanel = new JPanel(new GridLayout(5, 1, 0, 8));
         buttonsPanel.setOpaque(false);
 
         rollButton = createStyledButton("ROLL DICE", new Color(100, 200, 150), new Color(80, 180, 130));
@@ -237,6 +248,10 @@ public class GamePanel extends JPanel {
         replayButton = createStyledButton("REPLAY", new Color(180, 120, 200), new Color(160, 100, 180));
         replayButton.addActionListener(e -> replay());
         buttonsPanel.add(replayButton);
+
+        settingsButton = createStyledButton("SETTINGS", new Color(120, 160, 220), new Color(100, 140, 200));
+        settingsButton.addActionListener(e -> showSettings());
+        buttonsPanel.add(settingsButton);
 
         quitButton = createStyledButton("QUIT", new Color(255, 120, 120), new Color(235, 100, 100));
         quitButton.addActionListener(e -> quit());
@@ -346,9 +361,105 @@ public class GamePanel extends JPanel {
         return button;
     }
 
+    private void showSettings() {
+        SoundManager.playClick();
+
+        JDialog settingsDialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Settings", true);
+        settingsDialog.setSize(450, 320);
+        settingsDialog.setLocationRelativeTo(this);
+        settingsDialog.setResizable(false);
+
+        JPanel panel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2d = (Graphics2D) g;
+                GradientPaint gp = new GradientPaint(
+                        0, 0, new Color(240, 230, 255),
+                        0, getHeight(), new Color(230, 240, 255));
+                g2d.setPaint(gp);
+                g2d.fillRect(0, 0, getWidth(), getHeight());
+            }
+        };
+        panel.setLayout(new BorderLayout(0, 15));
+        panel.setBorder(BorderFactory.createEmptyBorder(25, 30, 20, 30));
+
+        JPanel contentPanel = new JPanel();
+        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
+        contentPanel.setOpaque(false);
+
+        JPanel soundTogglePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        soundTogglePanel.setOpaque(false);
+        soundTogglePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JCheckBox soundCheckBox = new JCheckBox("Enable Sound", SoundManager.isSoundEnabled());
+        soundCheckBox.setFont(new Font("Arial", Font.BOLD, 18));
+        soundCheckBox.setForeground(new Color(80, 60, 120));
+        soundCheckBox.setOpaque(false);
+        soundCheckBox.setFocusPainted(false);
+        soundCheckBox.addActionListener(e -> {
+            boolean enabled = soundCheckBox.isSelected();
+            SoundManager.setSoundEnabled(enabled);
+            gameLog.addLog(enabled ? "Sound enabled" : "Sound disabled");
+        });
+        soundTogglePanel.add(soundCheckBox);
+
+        contentPanel.add(soundTogglePanel);
+        contentPanel.add(Box.createVerticalStrut(25));
+
+        JPanel volumePanel = new JPanel();
+        volumePanel.setLayout(new BoxLayout(volumePanel, BoxLayout.Y_AXIS));
+        volumePanel.setOpaque(false);
+        volumePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel volumeLabel = new JLabel("Volume Level: " + (int) (SoundManager.getVolume() * 100) + "%");
+        volumeLabel.setFont(new Font("Arial", Font.BOLD, 16));
+        volumeLabel.setForeground(new Color(80, 60, 120));
+        volumeLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        volumePanel.add(volumeLabel);
+        volumePanel.add(Box.createVerticalStrut(10));
+
+        JSlider volumeSlider = new JSlider(0, 100, (int) (SoundManager.getVolume() * 100));
+        volumeSlider.setMajorTickSpacing(25);
+        volumeSlider.setMinorTickSpacing(5);
+        volumeSlider.setPaintTicks(true);
+        volumeSlider.setPaintLabels(true);
+        volumeSlider.setOpaque(false);
+        volumeSlider.setAlignmentX(Component.LEFT_ALIGNMENT);
+        volumeSlider.setPreferredSize(new Dimension(380, 60));
+        volumeSlider.addChangeListener(e -> {
+            int volume = volumeSlider.getValue();
+            volumeLabel.setText("Volume Level: " + volume + "%");
+            SoundManager.setVolume(volume / 100.0f);
+        });
+        volumePanel.add(volumeSlider);
+
+        contentPanel.add(volumePanel);
+        panel.add(contentPanel, BorderLayout.CENTER);
+
+        JButton closeButton = createStyledButton("Close", new Color(120, 200, 180), new Color(100, 180, 160));
+        closeButton.setPreferredSize(new Dimension(160, 45));
+        closeButton.addActionListener(e -> settingsDialog.dispose());
+
+        JPanel buttonPanel = new JPanel();
+        buttonPanel.setOpaque(false);
+        buttonPanel.add(closeButton);
+        panel.add(buttonPanel, BorderLayout.SOUTH);
+
+        settingsDialog.add(panel);
+        settingsDialog.setVisible(true);
+    }
+
     private void initializeGame() {
         Player firstPlayer = gameQueue.getCurrentPlayer();
         gameLog.logPlayerTurn(firstPlayer);
+
+        // FIX: Jika player pertama adalah AI, langsung auto-roll
+        if (firstPlayer instanceof AIPlayer) {
+            javax.swing.Timer aiTimer = new javax.swing.Timer(1500, e -> rollDice());
+            aiTimer.setRepeats(false);
+            aiTimer.start();
+        }
     }
 
     private void rollDice() {
@@ -356,6 +467,21 @@ public class GamePanel extends JPanel {
             return;
 
         Player currentPlayer = gameQueue.getCurrentPlayer();
+
+        // FIX: Skip if current player already finished
+        if (finishedPlayers.contains(currentPlayer.hashCode())) {
+            Player nextPlayer = gameQueue.nextTurn();
+            gameLog.logPlayerTurn(nextPlayer);
+            statusPanel.repaint();
+
+            // FIX: Auto-roll for AI
+            if (nextPlayer instanceof AIPlayer && !finishedPlayers.contains(nextPlayer.hashCode())) {
+                javax.swing.Timer aiTimer = new javax.swing.Timer(1000, e -> rollDice());
+                aiTimer.setRepeats(false);
+                aiTimer.start();
+            }
+            return;
+        }
 
         SoundManager.playClick();
         rollButton.setEnabled(false);
@@ -366,27 +492,40 @@ public class GamePanel extends JPanel {
             int oldPosition = currentPlayer.getPosition();
             boolean isForward = (result == DiceResult.GREEN);
 
+            // FIX: Check WAJIB Dijkstra di node prima
             Node currentNode = board.getNode(oldPosition);
             boolean usedDijkstra = false;
             int newPosition;
 
             if (currentNode != null && currentNode.isPrimeNode()) {
-                List<Integer> dijkstraPath = pathFinder.findPath(oldPosition, value, isForward);
+                // AI tidak pakai Dijkstra
+                boolean shouldUseDijkstra = !(currentPlayer instanceof AIPlayer);
 
-                if (!dijkstraPath.isEmpty() && dijkstraPath.size() > 1) {
-                    gameLog.logDijkstra(currentPlayer, dijkstraPath);
-                    newPosition = dijkstraPath.get(dijkstraPath.size() - 1);
-                    currentPath = dijkstraPath;
-                    usedDijkstra = true;
+                if (shouldUseDijkstra) {
+                    List<Integer> dijkstraPath = pathFinder.findPath(oldPosition, value, isForward);
+
+                    if (!dijkstraPath.isEmpty() && dijkstraPath.size() > 1) {
+                        gameLog.logDijkstra(currentPlayer, dijkstraPath);
+                        newPosition = dijkstraPath.get(dijkstraPath.size() - 1);
+                        currentPath = dijkstraPath;
+                        usedDijkstra = true;
+                    } else {
+                        // Dijkstra tidak menemukan path valid, gunakan normal
+                        newPosition = calculateNewPosition(oldPosition, value, result);
+                        currentPath = createPath(oldPosition, newPosition);
+                    }
                 } else {
+                    // AI pakai normal movement
                     newPosition = calculateNewPosition(oldPosition, value, result);
                     currentPath = createPath(oldPosition, newPosition);
                 }
             } else {
+                // Bukan node prima, pakai normal movement
                 newPosition = calculateNewPosition(oldPosition, value, result);
                 currentPath = createPath(oldPosition, newPosition);
             }
 
+            // Check for link di posisi akhir (HANYA jika tidak pakai Dijkstra)
             Link link = null;
             if (!usedDijkstra) {
                 link = board.getLinkFromNode(newPosition);
@@ -450,9 +589,9 @@ public class GamePanel extends JPanel {
                     }
 
                     if (animationStep == path.size() - 1) {
-                        // SoundManager.playFinalLand();
+                        SoundManager.playFinalLand();
                     } else {
-                        // SoundManager.playMove();
+                        SoundManager.playMove();
                     }
 
                     animationStep++;
@@ -462,7 +601,7 @@ public class GamePanel extends JPanel {
                     moveAnimationTimer.stop();
 
                     if (hasLink) {
-                        // SoundManager.playLine();
+                        SoundManager.playLine();
                     }
 
                     finishTurn(player);
@@ -477,16 +616,23 @@ public class GamePanel extends JPanel {
         int finalPosition = player.getPosition();
         gameLog.logMove(player, currentPath.get(0), finalPosition);
 
-        // BASE: Simple win condition - first player to reach 64 wins
+        // FIX: Mark player as finished
         if (finalPosition >= board.getTotalNodes()) {
-            endGame(player);
-            return;
+            finishedPlayers.add(player.hashCode());
+            gameLog.addLog(player.getName() + " reached the end!");
+
+            // FIX: Check if ALL players finished
+            if (finishedPlayers.size() >= players.size()) {
+                endGame();
+                return;
+            }
         }
 
+        // Check double turn
         if (player.isAtMultipleOf5() && finalPosition < board.getTotalNodes()) {
             gameLog.logDoubleTurn(player);
             gameQueue.giveDoubleTurn(player);
-            // SoundManager.playBonus();
+            SoundManager.playBonus();
         }
 
         Player nextPlayer = gameQueue.nextTurn();
@@ -494,6 +640,13 @@ public class GamePanel extends JPanel {
 
         rollButton.setEnabled(true);
         statusPanel.repaint();
+
+        // FIX: Auto-roll for AI
+        if (nextPlayer instanceof AIPlayer && !finishedPlayers.contains(nextPlayer.hashCode())) {
+            javax.swing.Timer aiTimer = new javax.swing.Timer(1500, e -> rollDice());
+            aiTimer.setRepeats(false);
+            aiTimer.start();
+        }
     }
 
     private void drawPlayers(Graphics2D g2d) {
@@ -531,7 +684,7 @@ public class GamePanel extends JPanel {
     }
 
     private void drawPlayer(Graphics2D g2d, Player player, int x, int y, int size) {
-        if (player == gameQueue.getCurrentPlayer()) {
+        if (player == gameQueue.getCurrentPlayer() && !finishedPlayers.contains(player.hashCode())) {
             for (int i = 3; i >= 0; i--) {
                 int glowSize = size + (i * 6);
                 g2d.setColor(new Color(255, 215, 0, 40 - i * 10));
@@ -542,7 +695,12 @@ public class GamePanel extends JPanel {
         g2d.setColor(new Color(0, 0, 0, 60));
         g2d.fillOval(x - size / 2 + 2, y - size / 2 + 2, size, size);
 
-        g2d.setColor(player.getColor());
+        Color playerColor = player.getColor();
+        if (finishedPlayers.contains(player.hashCode())) {
+            playerColor = new Color(180, 180, 180); // Gray for finished
+        }
+
+        g2d.setColor(playerColor);
         g2d.fillOval(x - size / 2, y - size / 2, size, size);
 
         g2d.setColor(new Color(255, 255, 255, 180));
@@ -552,7 +710,7 @@ public class GamePanel extends JPanel {
         g2d.setStroke(new BasicStroke(2.5f));
         g2d.drawOval(x - size / 2, y - size / 2, size, size);
 
-        if (player == gameQueue.getCurrentPlayer()) {
+        if (player == gameQueue.getCurrentPlayer() && !finishedPlayers.contains(player.hashCode())) {
             g2d.setColor(new Color(255, 215, 0));
             g2d.setStroke(new BasicStroke(3));
             g2d.drawOval(x - size / 2 - 4, y - size / 2 - 4, size + 8, size + 8);
@@ -560,24 +718,24 @@ public class GamePanel extends JPanel {
     }
 
     private void togglePause() {
-        // SoundManager.playClick();
+        SoundManager.playClick();
         isPaused = !isPaused;
 
         if (isPaused) {
             pauseButton.setText("▶ RESUME");
             rollButton.setEnabled(false);
             gameLog.addLog("=== Game Paused ===");
-            // SoundManager.pauseBackgroundMusic();
+            SoundManager.pauseBackgroundMusic();
         } else {
             pauseButton.setText("⏸ PAUSE");
             rollButton.setEnabled(true);
             gameLog.addLog("=== Game Resumed ===");
-            // SoundManager.resumeBackgroundMusic();
+            SoundManager.resumeBackgroundMusic();
         }
     }
 
     private void replay() {
-        // SoundManager.playClick();
+        SoundManager.playClick();
 
         int choice = JOptionPane.showConfirmDialog(this,
                 "Are you sure you want to restart the game?",
@@ -592,13 +750,17 @@ public class GamePanel extends JPanel {
     private List<Player> createNewPlayers() {
         List<Player> newPlayers = new ArrayList<>();
         for (int i = 0; i < players.size(); i++) {
-            newPlayers.add(new Player(players.get(i).getName(), i));
+            if (players.get(i) instanceof AIPlayer) {
+                newPlayers.add(new AIPlayer(i));
+            } else {
+                newPlayers.add(new Player(players.get(i).getName(), i));
+            }
         }
         return newPlayers;
     }
 
     private void quit() {
-        // SoundManager.playClick();
+        SoundManager.playClick();
         int choice = JOptionPane.showConfirmDialog(this,
                 "Are you sure you want to quit the game?",
                 "Quit Game",
@@ -609,21 +771,36 @@ public class GamePanel extends JPanel {
         }
     }
 
-    // BASE: Simple end game - first player to reach 64 wins
-    private void endGame(Player winner) {
+    // FIX: End game when ALL players reach node 64
+    private void endGame() {
         isGameOver = true;
         rollButton.setEnabled(false);
         pauseButton.setEnabled(false);
 
-        gameLog.logWinner(winner);
+        // Sort by points HIGHEST = WINNER
+        List<Player> sortedPlayers = new ArrayList<>(players);
+        sortedPlayers.sort((p1, p2) -> Integer.compare(p2.getPoints(), p1.getPoints()));
 
-        // SoundManager.playWin();
+        Player winner = sortedPlayers.get(0);
+        gameLog.logWinner(winner);
+        gameLog.logFinalScores(sortedPlayers);
+
+        SoundManager.playWin();
 
         SwingUtilities.invokeLater(() -> {
-            String message = "🏆 GAME OVER! 🏆\n\n" +
-                    "Winner: " + winner.getName() + "\n" +
-                    "Points: " + winner.getPoints() + "\n\n" +
-                    "Congratulations!";
+            String message = "<html><body style='width: 300px; text-align: center;'>" +
+                    "<h2 style='color: #FFD700;'>🏆 GAME OVER 🏆</h2>" +
+                    "<h3>Winner: " + winner.getName() + "</h3>" +
+                    "<p>Points: " + winner.getPoints() + "</p>" +
+                    "<br><h4>Final Standings:</h4>";
+
+            for (int i = 0; i < sortedPlayers.size(); i++) {
+                Player p = sortedPlayers.get(i);
+                String medal = (i == 0) ? "🥇" : (i == 1) ? "🥈" : (i == 2) ? "🥉" : (i + 1) + ".";
+                message += "<p>" + medal + " " + p.getName() + " - " + p.getPoints() + " points</p>";
+            }
+
+            message += "</body></html>";
 
             JOptionPane.showMessageDialog(this, message, "Game Over", JOptionPane.INFORMATION_MESSAGE);
         });

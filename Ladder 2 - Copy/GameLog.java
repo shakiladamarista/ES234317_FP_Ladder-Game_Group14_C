@@ -21,6 +21,7 @@ public class GameLog extends JPanel {
     }
 
     private void setupUI() {
+        // Title panel
         JPanel titlePanel = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -49,6 +50,7 @@ public class GameLog extends JPanel {
 
         add(titlePanel, BorderLayout.NORTH);
 
+        // Log area with styling
         logPane = new JTextPane();
         logPane.setEditable(false);
         logPane.setFont(new Font("Consolas", Font.PLAIN, 12));
@@ -116,6 +118,16 @@ public class GameLog extends JPanel {
         addLog("WINNER: " + player.getName() + " 🏆");
         addLog("Points: " + player.getPoints());
         addLog("═══════════════════");
+    }
+
+    public void logFinalScores(List<Player> players) {
+        addLog("");
+        addLog("Final Standings:");
+        for (int i = 0; i < players.size(); i++) {
+            Player p = players.get(i);
+            String medal = i == 0 ? "🥇" : i == 1 ? "🥈" : i == 2 ? "🥉" : "  ";
+            addLog(medal + " " + (i + 1) + ". " + p.getName() + ": " + p.getPoints() + " pts");
+        }
     }
 
     public void clearLog() {
