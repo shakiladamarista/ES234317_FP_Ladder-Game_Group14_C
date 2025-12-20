@@ -13,7 +13,7 @@ public class Board {
     private static final int START_Y = 700;
 
     public Board() {
-        nodes = new Node[TOTAL_NODES + 1];
+        nodes = new Node[TOTAL_NODES + 1]; // Index 0 unused, 1-64 used
         links = new ArrayList<>();
         initializeNodes();
         generateRandomLinks();
@@ -41,18 +41,24 @@ public class Board {
         }
     }
 
+    // FIX: Generate 5 random LADDERS dengan SATU warna (biru)
     private void generateRandomLinks() {
         Random random = new Random();
         Set<Integer> usedNodes = new HashSet<>();
 
+        // Generate exactly 5 ladder links (all going up)
         for (int i = 0; i < 5; i++) {
             int from, to;
 
             do {
-                from = random.nextInt(TOTAL_NODES - 15) + 1;
-                int jumpDistance = random.nextInt(16) + 5;
+                // Random start node (not too close to end)
+                from = random.nextInt(TOTAL_NODES - 15) + 1; // 1 to 49
+
+                // Random jump distance (minimum 5, maximum 20)
+                int jumpDistance = random.nextInt(16) + 5; // 5 to 20
                 to = from + jumpDistance;
 
+                // Make sure destination is valid
                 if (to > TOTAL_NODES - 5) {
                     to = TOTAL_NODES - 5;
                 }
@@ -62,8 +68,7 @@ public class Board {
             usedNodes.add(from);
             usedNodes.add(to);
 
-            // FIXED: Constructor dengan 2 parameter
-            Link link = new Link(nodes[from], nodes[to]);
+            Link link = new Link(nodes[from], nodes[to], true, true);
             links.add(link);
             nodes[from].addLink(link);
         }
@@ -89,10 +94,12 @@ public class Board {
     }
 
     public void draw(Graphics2D g2d) {
+        // Draw links first (behind nodes)
         for (Link link : links) {
             link.draw(g2d);
         }
 
+        // Draw nodes
         for (int i = 1; i <= TOTAL_NODES; i++) {
             Node node = nodes[i];
             drawNode(g2d, node);
@@ -102,19 +109,23 @@ public class Board {
     private void drawNode(Graphics2D g2d, Node node) {
         Point pos = node.getPosition();
 
+        // Draw shadow
         g2d.setColor(new Color(0, 0, 0, 30));
         g2d.fillOval(pos.x - NODE_RADIUS + 2, pos.y - NODE_RADIUS + 2,
                 NODE_RADIUS * 2, NODE_RADIUS * 2);
 
+        // Draw node circle
         g2d.setColor(node.getColor());
         g2d.fillOval(pos.x - NODE_RADIUS, pos.y - NODE_RADIUS,
                 NODE_RADIUS * 2, NODE_RADIUS * 2);
 
+        // Draw border
         g2d.setColor(Color.WHITE);
         g2d.setStroke(new BasicStroke(3));
         g2d.drawOval(pos.x - NODE_RADIUS, pos.y - NODE_RADIUS,
                 NODE_RADIUS * 2, NODE_RADIUS * 2);
 
+        // Draw node number
         g2d.setColor(Color.WHITE);
         g2d.setFont(new Font("Arial", Font.BOLD, 16));
         FontMetrics fm = g2d.getFontMetrics();
@@ -123,14 +134,18 @@ public class Board {
         int textY = pos.y + fm.getAscent() / 2 - 2;
         g2d.drawString(numStr, textX, textY);
 
-        if (node.isMultipleOf5()) {
+        // Draw special indicators
+        if (node.isMultipleOf5()) { // FIX: Gunakan method dari Node
+            // Star for multiple of 5
             drawStar(g2d, pos.x, pos.y - NODE_RADIUS - 10);
         }
 
         if (node.isPrimeNode()) {
+            // Diamond for prime numbers
             drawDiamond(g2d, pos.x + NODE_RADIUS + 10, pos.y);
         }
 
+        // Show bonus points
         g2d.setColor(new Color(255, 215, 0));
         g2d.setFont(new Font("Arial", Font.BOLD, 10));
         String points = "+" + node.getBonusPoints();
