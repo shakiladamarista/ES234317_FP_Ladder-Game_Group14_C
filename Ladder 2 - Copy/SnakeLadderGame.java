@@ -1,5 +1,6 @@
 import javax.swing.*;
 
+
 public class SnakeLadderGame {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
@@ -9,8 +10,10 @@ public class SnakeLadderGame {
                 e.printStackTrace();
             }
 
+
             GameFrame frame = new GameFrame();
             frame.setVisible(true);
         });
     }
 }
+
